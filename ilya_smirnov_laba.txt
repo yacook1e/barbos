@@ -1,0 +1,79 @@
+--Тут с 1-4 задания
+
+type Name = String
+type Energy = Int
+type KnowledgeLevel = Int
+type ExamNum = Int
+type Stamina = Int
+
+data Facultet = CS | Math | Physics | Economics | Law | Medicine
+    deriving (Show)
+
+student :: (Name, Energy, KnowledgeLevel, ExamNum, Stamina, Facultet) ->
+   ((Name, Energy, KnowledgeLevel, ExamNum, Stamina, Facultet) -> t) -> t
+student (name, energy, knowledgelvl, examsNum, stamina, facultet) = \msg -> msg (name, energy, knowledgelvl, examsNum, stamina, facultet)
+
+getExamNum :: (((Name, Energy, KnowledgeLevel, ExamNum, Stamina, Facultet) -> ExamNum) -> t) -> t
+getExamNum someStudent = someStudent (\(_, _, _, examNum, _, _) -> examNum)
+
+drinkCoffee :: (((Name, Energy, KnowledgeLevel, ExamNum, Stamina, Facultet) ->
+   ((Name, Energy, KnowledgeLevel, ExamNum, Stamina, Facultet) -> t1) -> t1) -> t2) -> t2
+drinkCoffee someStudent = someStudent (\(name, _, knowlvl, examNum, stamina, facultet) -> student (name, 100, knowlvl, examNum, stamina, facultet))
+
+printStudentInfo :: (((Name, Energy, KnowledgeLevel, ExamNum, Stamina, Facultet) -> String) -> String) -> String
+printStudentInfo someStudent =
+    someStudent (\(name, energy, knowledgeLevel, examNum, stamina, facultet) ->
+        "Name: " ++ name ++ ", Energy: " ++ show energy ++
+        ", knowledge level: " ++ show knowledgeLevel ++ ", number of exams passed: " ++ show examNum ++
+        ", stamina: " ++ show stamina ++ ", facultet: " ++ show facultet)
+
+prepareForExam :: Int -> (((Name, Energy, KnowledgeLevel, ExamNum, Stamina, Facultet) -> ((Name, Energy, KnowledgeLevel, ExamNum, Stamina, Facultet) -> t1) -> t1) -> t2) -> t2
+prepareForExam hours someStudent = someStudent (\(name, energy, knowlvl, examNum, stamina, facultet) ->
+    let newKnowlvl = min (mod energy 10) hours
+    in student (name, energy - 10*newKnowlvl, newKnowlvl, examNum, stamina, facultet)) -- тут считаю что студент может максимум 10 часов готовится при полной энергии (=100)
+
+studentMarathon :: (((Name, Energy, KnowledgeLevel, ExamNum, Stamina, Facultet) -> ((Name, Energy, KnowledgeLevel, ExamNum, Stamina, Facultet) -> t1) -> t1) -> t2) -> t2
+studentMarathon someStudent = someStudent (\(name, energy, knowlvl, examNum, stamina, facultet) -> go (name, energy, knowlvl, examNum, stamina, facultet))
+    where go (name, energy, knowlvl, examNum, stamina, facultet)
+            | energy < stamina = student (name, 0, knowlvl, examNum, stamina, facultet) -- в условии было сказано только про энергию, поэтому считаю что студент может успешно списать экзамен с нулевым уровнем знаний, если силы позволяют)
+            | otherwise = go (name, energy - stamina, max 0 (knowlvl-2), examNum+1, stamina, facultet)
+
+marathon :: [((Name, Energy, KnowledgeLevel, ExamNum, Stamina, Facultet) -> ((Name, Energy, KnowledgeLevel, ExamNum, Stamina, Facultet) -> t1) -> t1)
+     -> ((Name, Energy, KnowledgeLevel, ExamNum, Stamina, Facultet) -> (Name, Energy, KnowledgeLevel, ExamNum, Stamina, Facultet)) -> (Name, Energy, KnowledgeLevel, ExamNum, Stamina, Facultet)] 
+     -> ((Name, Energy, KnowledgeLevel, ExamNum, Stamina, Facultet) -> t) -> t
+marathon students =
+    let
+        extract stud = stud (\(n, e, k, en, st, f) -> (n, e, k, en, st, f))
+        foldFunc acc stud = if (\(_,_,_,en,_,_) -> en) acc >= (\(_,_,_,en,_,_) -> en) stud then acc else stud
+        best = foldl1 foldFunc (map extract afterMarathon)
+        afterMarathon = map studentMarathon students
+    in student best
+
+--Тут 5 задание
+
+data Student = Student
+    {name :: String,
+    energy :: Int,
+    knowledgelvl :: Int,
+    examNum :: Int,
+    stamina :: Int,
+    facultet :: Facultet
+    } deriving (Show)
+
+drinkCoffeeStudent :: Student -> Student
+drinkCoffeeStudent someStudent = someStudent {energy = 100}
+
+prepareForExamStudent :: Int -> Student -> Student
+prepareForExamStudent hours someStudent = someStudent {knowledgelvl = newKnowlvl, energy = (energy someStudent) - 10*newKnowlvl}
+    where newKnowlvl = min (mod (energy someStudent) 10) hours
+
+studentMarathonStudent :: Student -> Student
+studentMarathonStudent someStudent
+    | energysomeStudent < stamina someStudent = someStudent {energy = 0}
+    | otherwise = studentMarathonStudent someStudent {energy = energy someStudent - stamina someStudent,
+        knowledgelvl = max 0 (knowledgelvl someStudent - 2),
+        examNum = examNum someStudent + 1}
+
+marathonStudent :: [Student] -> Student
+marathonStudent students = foldl1 (\acc stud -> if examNum stud > examNum acc then stud else acc) afterMarathon
+    where afterMarathon = map studentMarathonStudent students
